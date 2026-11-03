@@ -54,7 +54,11 @@ public final class Updater {
         if (exe.isEmpty()) {
             return new UpdateResult(UpdateResult.Status.UNAVAILABLE, null, null, JrApp.notUnderJr("update itself"), 1);
         }
-        return run(exe.get(), List.of(flag, "-Xjr:batch"), quiet);
+        var r = run(exe.get(), List.of(flag, "-Xjr:batch"), quiet);
+        if (flag.equals("-Xjr:update") && r.status() == UpdateResult.Status.UPDATED) {
+            JarCache.afterUpdate(); // the old version's jar and AOT cache would otherwise stay in jr's cache for good
+        }
+        return r;
     }
 
     static UpdateResult run(Path exe, List<String> args, boolean quiet) {

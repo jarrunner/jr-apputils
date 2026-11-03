@@ -79,6 +79,10 @@ Updater.inBackground(Duration.ofDays(1), r -> {
 
 A window app shows the same result its own way, in a status line or its about box.
 
+## Pruning old versions
+
+Every update leaves the old version's jar and AOT cache in jr's jar cache. `Updater.update()` now removes them once the update took effect: it keeps the running version (about to become the previous one) and nothing more by default, so one previous version stays as a rollback. `JarCache.keepPrevious(n)` changes that (a negative number turns it off), `JarCache.prune()` at startup tidies what an update done some other way left, and `prune(true)` only reports. It touches only slots whose `.jr-owner` file names this app, only when the running jar is itself one of them, never the running version, and removes a slot only if it holds nothing but what jr and the JVM put there; a jar that is in use stays, and the next prune tries again. Slots made before jr wrote owner files are never touched by it; [jr's cache guide](https://github.com/jarrunner/jr/blob/main/docs/cache-cleanup.md) says how to clear those.
+
 ## What install does on each OS
 
 - **Windows:** copies the exe to `%LOCALAPPDATA%\Programs\<app>\<app>.exe` (a running copy there is renamed to `.jr-replaced`, which jr deletes on a later launch). It puts that folder first on the user PATH, keeping the value's registry type so `%VARIABLES%` survive, and tells Explorer, so new terminals see it without signing out. It writes a Start Menu shortcut, a Desktop shortcut if asked, and a `HKCU\...\Run` entry if asked.
