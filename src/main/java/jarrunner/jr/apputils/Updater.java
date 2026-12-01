@@ -56,6 +56,7 @@ public final class Updater {
         }
         var r = run(exe.get(), List.of(flag, "-Xjr:batch"), quiet);
         if (flag.equals("-Xjr:update") && r.status() == UpdateResult.Status.UPDATED) {
+            NativeCache.afterUpdate(); // a native-image app: the old library folder, the same way
             JarCache.afterUpdate(); // the old version's jar and AOT cache would otherwise stay in jr's cache for good
         }
         return r;
