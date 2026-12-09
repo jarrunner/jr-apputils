@@ -7,15 +7,16 @@ Give your Java app its own `install` and `update` commands, with no installer. Y
 - **`install`** puts the app in the user's standard place, on PATH, with shortcuts, on Windows, macOS and Linux. No administrator rights.
 - **`update`** has [jr](https://github.com/jarrunner/jr) check the next version's SHA-256 and swap the exe, even while it runs.
 - **A polite update notice** at startup, checked at most once a day, without waiting on the network.
+- **Old versions tidied away** after an update, from jr's jar cache and its native-library cache, keeping one previous version.
 - **No dependencies.** Java 25. Everything returns a result; nothing throws when the app runs outside jr.
 
-**Try it:** it is on Maven Central as `io.github.jarrunner:jr-apputils:1.1`:
+**Try it:** it is on Maven Central as `io.github.jarrunner:jr-apputils:1.2`:
 
 ```xml
 <dependency>
   <groupId>io.github.jarrunner</groupId>
   <artifactId>jr-apputils</artifactId>
-  <version>1.1</version>
+  <version>1.2</version>
 </dependency>
 ```
 
@@ -29,7 +30,7 @@ The library for an app launched by [jr](https://github.com/jarrunner/jr): `io.gi
 
 jr already does the parts that must happen outside Java: replacing the running exe safely (`-Xjr:update`), fetching Java and the app's jar, and on macOS writing the `.app` with its icon (`-Xjr:install`). This library does the rest, in Java, once, so every app does not reinvent it:
 
-- `JrApp`: what jr told the app about itself. jr passes every value of the app's config as a system property `io.github.jarrunner.jr.<path>` (`app.id`, `app.version`, `update.url`, `jvm.mode`, ...) plus `exe`, its own path. `JrApp` gives them names: `launchedByJr()`, `exe()`, `exeName()`, `appBundle()` (macOS), `appId()`, `appVersion()`, `updateUrl()`, `updateChannel()`, `config("any.path")`, `configList("app.args")`. All empty when the app runs without jr.
+- `JrApp`: what jr told the app about itself. jr passes every value of the app's config as a system property `io.github.jarrunner.jr.<path>` (`app.id`, `app.version`, `update.url`, `jvm.mode`, ...) plus `exe`, its own path. `JrApp` gives them names: `launchedByJr()`, `exe()`, `exeName()`, `appBundle()` (macOS), `appId()`, `appVersion()`, `updateUrl()`, `updateChannel()`, `config("any.path")`, `configList("app.args")`. All empty when the app runs without jr. An app that runs as a GraalVM native library inside jr gets the same values, if its library exports `jr_set_property` (jr 1.6.0 and later), so `JrApp`, `Updater` and `Install` work there as on a JVM.
 - `Updater`: the app's own `update` command, done by jr. It runs `<exe> -Xjr:update -Xjr:batch` and reads the one JSON line jr prints. Also `checkAtMostEvery`, `inBackground` and `notice` for telling the user at startup. Every decision is jr's, so the update rules live in one place.
 - `Install`: the app's own `install` command. It copies the running exe to the user's standard place, puts it on PATH, adds shortcuts and (if asked) starts it at sign-in. It writes a receipt so a reinstall replaces exactly what it made and `uninstall` removes exactly that.
 - `Places`: the standard per-user folders on each OS (install, config, data, cache, logs, desktop, menu, login items), for code whose authors do not know every OS's conventions.
@@ -81,7 +82,9 @@ A window app shows the same result its own way, in a status line or its about bo
 
 ## Pruning old versions
 
-Every update leaves the old version's jar and AOT cache in jr's jar cache. `Updater.update()` now removes them once the update took effect: it keeps the running version (about to become the previous one) and nothing more by default, so one previous version stays as a rollback. `JarCache.keepPrevious(n)` changes that (a negative number turns it off), `JarCache.prune()` at startup tidies what an update done some other way left, and `prune(true)` only reports. It touches only slots whose `.jr-owner` file names this app, only when the running jar is itself one of them, never the running version, and removes a slot only if it holds nothing but what jr and the JVM put there; a jar that is in use stays, and the next prune tries again. Slots made before jr wrote owner files are never touched by it; [jr's cache guide](https://github.com/jarrunner/jr/blob/main/docs/cache-cleanup.md) says how to clear those.
+Every update leaves the old version's jar and AOT cache in jr's jar cache, and for an app that runs as a GraalVM native library, the old library in jr's native cache. `Updater.update()` removes them once the update took effect: it keeps the running version (about to become the previous one) and nothing more by default, so one previous version stays as a rollback. `JarCache.keepPrevious(n)` changes that (a negative number turns it off), `JarCache.prune()` at startup tidies what an update done some other way left, and `prune(true)` only reports. It touches only slots whose `.jr-owner` file names this app, only when the running jar is itself one of them, never the running version, and removes a slot only if it holds nothing but what jr and the JVM put there; a jar that is in use stays, and the next prune tries again. Slots made before jr wrote owner files are never touched by it; [jr's cache guide](https://github.com/jarrunner/jr/blob/main/docs/cache-cleanup.md) says how to clear those.
+
+`NativeCache` does the same for the native cache (`~/.jr/cache/native/<sha256>/`, or `JR_NATIVE_CACHE_DIR`), by the same rules and with the same `keepPrevious` setting: `NativeCache.prune()` at startup, `prune(true)` to only report. It finds the running library from `JR_NATIVE_DLL`, which jr sets.
 
 ## What install does on each OS
 
@@ -101,4 +104,4 @@ Build the exe with [jr-maven-plugin](https://github.com/jarrunner/jr-maven-plugi
 
 ## Version
 
-`1.1`, on Maven Central (`io.github.jarrunner:jr-apputils:1.1`; 1.1 installs on a fresh Windows profile, which 1.0 could not, and adds the PATH line for Mac users whose login shell is bash). Work in progress between releases is published as `-SNAPSHOT` versions to the Central snapshot repository (`https://central.sonatype.com/repository/maven-snapshots/`).
+`1.2`, on Maven Central (`io.github.jarrunner:jr-apputils:1.2`, December 2026): `JarCache` and `NativeCache` prune old versions, and `Updater.update()` calls both. 1.1 installs on a fresh Windows profile, which 1.0 could not, and adds the PATH line for Mac users whose login shell is bash. Work in progress between releases is published as `-SNAPSHOT` versions to the Central snapshot repository (`https://central.sonatype.com/repository/maven-snapshots/`).
